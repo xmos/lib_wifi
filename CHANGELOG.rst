@@ -4,13 +4,14 @@ lib_wifi change log
 0.1.0
 -----
 
-  * ADDED: Driver for the Silicon Labs WF200 over SPI, using the Silicon Labs
-    WFx FMAC driver v3.9.0 and WF200 firmware 3.18.0 (git submodules)
+  * ADDED: Device independent WiFi station API (wifi.h): driver tasks serve
+    lib_ethernet compatible ethernet_cfg_if, ethernet_rx_if and
+    ethernet_tx_if for use with lib_xtcp, and wifi_ctrl_if to scan, connect,
+    disconnect, select the antenna and read the station status
+  * ADDED: Driver for the Silicon Labs WF200 over SPI (wifi_wf200.h,
+    wifi_wf200()), using the Silicon Labs WFx FMAC driver v3.9.0 and WF200
+    firmware 3.18.0 (git submodules)
   * ADDED: Support for the XK-EVK-XU316 (xcore.ai evaluation kit) WFM200SA module
-  * ADDED: wifi_wf200() task serving lib_ethernet compatible ethernet_cfg_if,
-    ethernet_rx_if and ethernet_tx_if, for use with lib_xtcp
-  * ADDED: wifi_ctrl_if interface to scan, connect, disconnect, select the
-    antenna and read the station status
   * ADDED: tools/wf200_flash_image.py to write the WF200 firmware to the flash
     data partition
   * ADDED: Example application app_wifi_xk_evk_xu316

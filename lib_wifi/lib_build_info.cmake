@@ -12,15 +12,16 @@ if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/${WFX_DRIVER_DIR}/sl_wfx.c)
 endif()
 
 set(LIB_INCLUDES            api
-                            src
+                            src/wf200
                             ${WFX_DRIVER_DIR}
                             ${WFX_DRIVER_DIR}/bus
                             ${WFX_DRIVER_DIR}/firmware)
 
-set(LIB_XC_SRCS             src/wifi_wf200.xc
-                            src/wf200_spi.xc)
+# Silicon Labs WF200 driver
+set(LIB_XC_SRCS             src/wf200/wifi_wf200.xc
+                            src/wf200/wf200_spi.xc)
 
-set(LIB_C_SRCS              src/wf200_host.c
+set(LIB_C_SRCS              src/wf200/wf200_host.c
                             ${WFX_DRIVER_DIR}/sl_wfx.c
                             ${WFX_DRIVER_DIR}/bus/sl_wfx_bus.c
                             ${WFX_DRIVER_DIR}/bus/sl_wfx_bus_spi.c)
@@ -30,7 +31,7 @@ set(LIB_DEPENDENT_MODULES   "lib_ethernet(4.1.0)"
                             "lib_spi(4.0.0)"
                             "lib_xassert(4.3.2)")
 
-# The WF200 is connected over SPI. Secure Link is not used.
+# The WF200 is connected over SPI. Its Secure Link is not used.
 set(LIB_COMPILER_FLAGS      -g
                             -O2
                             -Wall
