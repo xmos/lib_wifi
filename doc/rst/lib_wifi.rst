@@ -73,10 +73,9 @@ Add ``lib_wifi`` to ``APP_DEPENDENT_MODULES`` in the application's ``CMakeLists.
 the required version. The application must also link the flash library: add ``-lquadflash`` to
 ``APP_COMPILER_FLAGS``.
 
-The Silicon Labs driver is a git submodule. `XCommon CMake` does not initialise the submodules of
-the repositories it fetches: run ``git submodule update --init`` in ``lib_wifi`` (and in
-``lib_xtcp``, which has ``lwIP`` as a submodule). The build stops with a message if the driver is
-missing.
+The Silicon Labs driver is a git submodule. `XCommon CMake` fetches it along with the library. In
+a copy of the repository made by hand, run ``git submodule update --init`` (``lib_xtcp`` likewise
+has ``lwIP`` as a submodule). The build stops with a message if the driver is missing.
 
 WF200 firmware
 ==============
