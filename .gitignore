@@ -1,26 +1,35 @@
-**/.build*/*
-**/bin/*
+# Build output
+**/build/
+**/bin/
 *.o
 *.xe
-*.vcd
-*.s
-*.xi
-*.i
 *.a
-**/_build/
-**/run_*.log
-**/pdf/*
-**/html/*
-*.pyc
-**/.settings*
-Installs/*
-test_results.csv
-*.log
-**/broadcom_wiced/sdk*/**
+*.s
+*.i
+*.xi
 *.xmt
-**/host.dSYM/**
-**/host_simple_wifi/host
-**/test_simple_wifi/wifi_bcm_43362A2
-**/run_wrapper/run_wrapper*
-build
-.lock-waf_*
+*.vcd
+*.log
+**/run_*.log
+
+# Generated WF200 flash data image
+*.wf200.bin
+
+# WiFi credentials: NEVER commit these. Copy wifi_credentials.h.example to
+# wifi_credentials.h and fill in your own network details.
+wifi_credentials.h
+
+# Documentation output
+**/_build/
+**/pdf/
+**/html/
+
+# Python
+*.pyc
+__pycache__/
+.venv/
+
+# Editors / OS
+.DS_Store
+**/.settings*
+.vscode/
