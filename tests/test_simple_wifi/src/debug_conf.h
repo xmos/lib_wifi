@@ -1,4 +1,0 @@
-// Copyright (c) 2015-2017, XMOS Ltd, All rights reserved
-#define DEBUG_PRINT_ENABLE_WIFI_DEBUG 1
-#define DEBUG_PRINT_ENABLE_WIFI_WWD_RESOURCES_DEBUG 1
-#define DEBUG_PRINT_ENABLE 1
