@@ -7,35 +7,46 @@ lib_wifi: WiFi station
 :vendor: XMOS
 :version: 0.1.0
 :scope: Experimental
-:description: WiFi station driver for the Silicon Labs WF200, with lib_ethernet compatible interfaces
+:description: WiFi station library with lib_ethernet compatible interfaces
 :category: Networking
-:keywords: WiFi, WF200, WFM200S, TCP, IP
+:keywords: WiFi
 :devices: xcore.ai
 
 *******
 Summary
 *******
 
-``lib_wifi`` connects an xcore.ai device to a WiFi network through a Silicon Labs WF200
-(for example the WFM200S module on the XK-EVK-XU316 evaluation kit) over SPI.
+``lib_wifi`` connects an XCORE device to a WiFi network as a station (client).
 
-The driver task serves the same interfaces as an ``lib_ethernet`` MAC: ``ethernet_cfg_if``,
-``ethernet_rx_if`` and ``ethernet_tx_if``. A TCP/IP stack such as
+A driver task for the WiFi device serves the same interfaces as a ``lib_ethernet`` MAC:
+``ethernet_cfg_if``, ``ethernet_rx_if`` and ``ethernet_tx_if``. A TCP/IP stack such as
 `lib_xtcp <https://www.xmos.com/libraries/lib_xtcp>`_ connects to it in the same way as to an
-Ethernet MAC. A further interface, ``wifi_ctrl_if``, scans for and connects to access points.
+Ethernet MAC. A common control interface, ``wifi_ctrl_if``, scans for and connects to access
+points, whichever WiFi device is used.
+
+Supported WiFi devices:
+
+* Silicon Labs WF200 / WFM200S over SPI, for example on the XK-EVK-XU316 evaluation kit
 
 ********
 Features
 ********
 
-* WiFi station (client) on the 2.4 GHz band, using the WF200 full MAC firmware
-* Open, WEP, WPA, WPA2 and WPA3 personal security, chosen automatically from a scan
+* WiFi station (client)
 * ``lib_ethernet`` compatible ``ethernet_cfg_if``, ``ethernet_rx_if`` and ``ethernet_tx_if``
 * Link up and down reported to the TCP/IP stack as the station connects and disconnects
+* Device independent control interface, ``wifi_ctrl_if``, with events for scan, connect and
+  disconnect
 * Scan results with SSID, BSSID, channel, signal strength and security
-* Choice of antenna, including the U.FL connector of the XK-EVK-XU316
+* Security mode chosen automatically from the scan result for the network
+* Choice of antenna on devices with two RF ports
+* Recovery from WiFi device errors by restarting the device
+
+Silicon Labs WF200 driver:
+
+* 2.4 GHz, with open, WEP, WPA, WPA2 and WPA3 personal security
+* SPI host interface
 * WF200 firmware loaded from the flash data partition, so it does not occupy RAM
-* Recovery from WF200 firmware errors by restarting the WF200
 * Example application for the XK-EVK-XU316 with DHCP, DNS and a TCP echo server
 
 ************
@@ -43,11 +54,16 @@ Known issues
 ************
 
 * Station mode only: access point mode is not supported.
-* Power save is not used: the WF200 is kept awake.
 * One ``ethernet_rx_if`` client is supported.
+
+Silicon Labs WF200 driver:
+
+* Power save is not used: the WF200 is kept awake.
+* The Silicon Labs Secure Link (encryption of the SPI bus) is not used.
 * The driver task blocks while the WF200 confirms a request, typically for less than a millisecond.
   Received frames are queued meanwhile.
-* The Silicon Labs Secure Link (encryption of the SPI bus) is not used.
+* Multicast MAC address filters are not passed to the WF200, so multicast frames (for example
+  mDNS) are not received.
 
 ****************
 Development repo
@@ -65,24 +81,23 @@ Required tools
 Required libraries (dependencies)
 *********************************
 
-* `lib_ethernet <https://www.xmos.com/libraries/lib_ethernet>`_
-* `lib_logging <https://www.xmos.com/libraries/lib_logging>`_
-* `lib_spi <https://www.xmos.com/libraries/lib_spi>`_
-* `lib_xassert <https://www.xmos.com/libraries/lib_xassert>`_
+* `lib_ethernet <https://www.xmos.com/libraries/lib_ethernet>`_ (https://www.xmos.com/libraries/lib_ethernet)
+* `lib_logging <https://www.xmos.com/libraries/lib_logging>`_ (https://www.xmos.com/libraries/lib_logging)
+* `lib_spi <https://www.xmos.com/libraries/lib_spi>`_ (https://www.xmos.com/libraries/lib_spi)
+* `lib_xassert <https://www.xmos.com/libraries/lib_xassert>`_ (https://www.xmos.com/libraries/lib_xassert)
 
 ****************
 Third-party code
 ****************
 
-``lib_wifi`` builds the Silicon Labs WFx full MAC driver from a pinned Git submodule, and its
-example uses the WF200 firmware from another.
+The Silicon Labs WF200 driver uses the following third-party code, from pinned Git submodules:
 
 * WFx FMAC driver: `SiliconLabs/wfx-fullMAC-driver <https://github.com/SiliconLabs/wfx-fullMAC-driver>`_,
   version ``v3.9.0``, in ``third_party/wfx-fullMAC-driver``. Apache License 2.0.
 * WF200 firmware: `SiliconLabs/wfx-firmware <https://github.com/SiliconLabs/wfx-firmware>`_,
   version ``FW3.18.0``, in ``third_party/wfx-firmware``. Silicon Labs Master Software License
   Agreement: see ``third_party/wfx-firmware/LICENSE.md``.
-* The WF200 Platform Data Set in ``lib_wifi/src/wf200_pds_brd8023a.h`` is from Silicon Labs,
+* The WF200 Platform Data Set in ``lib_wifi/src/wf200/wf200_pds_brd8023a.h`` is from Silicon Labs,
   under the Apache License 2.0.
 
 The files of this library are under the XMOS Public Licence in ``LICENSE.rst``.
