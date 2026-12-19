@@ -58,8 +58,8 @@ Known issues
 
 Silicon Labs WF200 driver:
 
-* WPA3 personal (SAE) is not supported: with WF200 firmware 3.17 and later the host must carry
-  out the SAE exchange. Automatic security selection uses WPA2 on networks in WPA3 transition
+* WPA3 personal (SAE) is not supported: the WF200 firmware has always required the host to
+  carry out the SAE exchange (since WPA3 support was added in firmware 3.10). Automatic security selection uses WPA2 on networks in WPA3 transition
   mode; WPA3-only networks cannot be joined.
 * Power save is not used: the WF200 is kept awake.
 * The Silicon Labs Secure Link (encryption of the SPI bus) is not used.

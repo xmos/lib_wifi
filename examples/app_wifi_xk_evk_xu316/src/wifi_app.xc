@@ -14,7 +14,9 @@
 #endif
 
 #define RECONNECT_DELAY_TICKS   (5 * XS1_TIMER_HZ)
-#define STATUS_PERIOD_TICKS     (30 * XS1_TIMER_HZ)
+// Timer periods must be less than 2^31 ticks (21.4 s at 100 MHz): timerafter()
+// compares times as signed 32-bit differences.
+#define STATUS_PERIOD_TICKS     (20 * XS1_TIMER_HZ)
 #define CONNECT_CHECK_TICKS     (5 * XS1_TIMER_HZ)
 #define CONNECT_TIMEOUT_CHECKS  (6)   // Give up a connection attempt after 30 s
 
@@ -35,7 +37,10 @@ static void print_status(client wifi_ctrl_if i_wifi)
 {
   wifi_status_t status;
   i_wifi.get_status(status);
-  if (status.state == WIFI_STATE_CONNECTED) {
+  if (status.state == WIFI_STATE_CONNECTED && status.rssi_dbm == 0) {
+    debug_printf("WiFi: \"%s\", channel %d, signal not yet measured, antenna %d\n",
+                 status.ssid, status.channel, status.antenna);
+  } else if (status.state == WIFI_STATE_CONNECTED) {
     debug_printf("WiFi: \"%s\", channel %d, %d dBm, antenna %d, AP %x:%x:%x:%x:%x:%x\n",
                  status.ssid, status.channel, status.rssi_dbm, status.antenna,
                  status.bssid[0], status.bssid[1], status.bssid[2],

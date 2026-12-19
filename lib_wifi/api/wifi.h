@@ -136,7 +136,8 @@ typedef struct wifi_status_t {
   char     ssid[WIFI_SSID_MAX_LEN + 1]; /**< SSID of the access point when connected. */
   uint8_t  bssid[MACADDR_NUM_BYTES];    /**< BSSID of the access point when connected. */
   uint16_t channel;                     /**< Channel when connected. */
-  int16_t  rssi_dbm;                    /**< Signal strength in dBm when connected. */
+  int16_t  rssi_dbm;                    /**< Signal strength in dBm when connected, or 0 if not
+                                             yet measured. */
   uint8_t  mac[MACADDR_NUM_BYTES];      /**< MAC address of the station. */
   wifi_antenna_t antenna;               /**< Antenna configuration in use. */
   uint8_t  fw_major;                    /**< WiFi device firmware major version. */

@@ -222,8 +222,8 @@ Configuration
 Limitations
 ===========
 
-* WPA3 personal (SAE) is not supported. WF200 firmware 3.17 and later ask the host to carry out
-  the SAE exchange (``SL_WFX_EXT_AUTH_IND``), which the driver does not do. With
+* WPA3 personal (SAE) is not supported. The WF200 firmware has always asked the host to carry out
+  the SAE exchange (since WPA3 support was added in firmware 3.10) (``SL_WFX_EXT_AUTH_IND``), which the driver does not do. With
   ``WIFI_SECURITY_AUTO`` the driver uses WPA2 on networks that also offer it (WPA3 transition
   mode); a connection to a WPA3-only network fails with ``WIFI_EVENT_CONNECT_FAILED``.
 * Power save is not used: the WF200 is kept awake.

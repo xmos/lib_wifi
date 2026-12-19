@@ -672,7 +672,8 @@ void wf200_host_get_status(wifi_status_t *status)
     uint32_t rcpi = 0;
     memcpy(status->bssid, conn_bssid, MACADDR_NUM_BYTES);
     status->channel = conn_channel;
-    if (sl_wfx_get_signal_strength(&rcpi) == SL_STATUS_OK) {
+    // An RCPI of 0 means that the WF200 has not yet measured the signal
+    if (sl_wfx_get_signal_strength(&rcpi) == SL_STATUS_OK && rcpi != 0) {
       status->rssi_dbm = rcpi_to_dbm(rcpi);
     }
   }
