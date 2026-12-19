@@ -104,4 +104,36 @@ void wifi_wf200(server ethernet_cfg_if i_cfg[n_cfg], static const unsigned n_cfg
 
 #endif // __XC__ || __DOXYGEN__
 
+/** Read from the flash data partition.
+ *
+ *  For other tasks on the tile that runs wifi_wf200(). wifi_wf200() reads
+ *  the WF200 firmware from the flash whenever it starts or restarts the
+ *  WF200. This function takes a lock, so that two tasks do not use the
+ *  flash at the same time. It can wait for a firmware load to complete.
+ *
+ *  \param offset  Offset in bytes in the data partition.
+ *  \param size    Number of bytes to read.
+ *  \param dst     Array to fill with the data.
+ *  \returns 0 on success; non-zero if wifi_wf200() has not started yet or
+ *           the read failed.
+ */
+int wifi_wf200_flash_read(unsigned offset, unsigned size, unsigned char dst[]);
+
+/** Erase one sector of the flash data partition and write data to it.
+ *
+ *  For other tasks on the tile that runs wifi_wf200(), with the same lock as
+ *  wifi_wf200_flash_read(). Bytes of the sector after \p size are left
+ *  erased (0xFF).
+ *
+ *  \param offset  Offset in bytes in the data partition of the start of a
+ *                 sector. The sector must not overlap the WF200 firmware
+ *                 image.
+ *  \param size    Number of bytes to write, at most the sector size.
+ *  \param src     The data.
+ *  \returns 0 on success; non-zero if wifi_wf200() has not started yet, the
+ *           offset is not the start of a sector, the sector overlaps the
+ *           firmware image or the write failed.
+ */
+int wifi_wf200_flash_write_sector(unsigned offset, unsigned size, const unsigned char src[]);
+
 #endif // WIFI_WF200_H_

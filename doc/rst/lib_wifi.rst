@@ -196,6 +196,24 @@ After this, an application may be run with ``xrun``: the firmware remains in the
 The WF200 firmware is licensed by Silicon Labs under the Silicon Labs Master Software License
 Agreement, in ``third_party/wfx-firmware/LICENSE.md``.
 
+Sharing the flash
+-----------------
+
+``wifi_wf200()`` reads the firmware each time it starts or restarts the WF200, for example
+after bus errors. Another task that uses the flash at the same time can corrupt the read, or
+send a wrong command to the flash. Other tasks on the same tile must thus use these functions,
+which take a lock that ``wifi_wf200()`` also takes:
+
+* ``wifi_wf200_flash_read()`` reads from the data partition.
+* ``wifi_wf200_flash_write_sector()`` erases one sector of the data partition and writes to it.
+  It refuses a sector that overlaps the firmware image.
+
+Both return an error until ``wifi_wf200()`` has started. They can wait for a firmware load to
+complete. Keep application data away from the firmware image, which takes about 312 KB from
+``WIFI_WF200_FW_OFFSET``. With XTC Tools 15.3.1, ``xflash --data`` erases only the sectors that
+the new data image needs, so data after the firmware image is kept when the flash is written
+again.
+
 Configuration
 =============
 

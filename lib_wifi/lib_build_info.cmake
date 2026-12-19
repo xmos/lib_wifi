@@ -27,6 +27,7 @@ set(LIB_C_SRCS              src/wf200/wf200_host.c
                             ${WFX_DRIVER_DIR}/bus/sl_wfx_bus_spi.c)
 
 set(LIB_DEPENDENT_MODULES   "lib_ethernet(4.1.0)"
+                            "lib_locks(2.3.2)"
                             "lib_logging(3.4.0)"
                             "lib_spi(4.0.0)"
                             "lib_xassert(4.3.2)")

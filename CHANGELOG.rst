@@ -16,6 +16,9 @@ lib_wifi change log
     DHCP, DNS, ping and TCP
   * ADDED: tools/wf200_flash_image.py to write the WF200 firmware to the flash
     data partition
+  * ADDED: wifi_wf200_flash_read() and wifi_wf200_flash_write_sector(), so
+    that other tasks on the tile can use the flash data partition with
+    wifi_wf200(): a lock prevents use of the flash by two tasks at a time
   * ADDED: Example application app_wifi_xk_evk_xu316
   * CHANGED: Build system is XCommon CMake
   * CHANGED: Licence is the XMOS Public Licence: Version 1
@@ -27,6 +30,8 @@ lib_wifi change log
   * Changes to dependencies:
 
     - lib_ethernet: 3.2.0 -> 4.1.0
+
+    - lib_locks: Added dependency 2.3.2
 
     - lib_logging: 2.0.1 -> 3.4.0
 

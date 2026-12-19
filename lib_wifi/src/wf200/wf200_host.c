@@ -16,6 +16,7 @@
 #include <xcore/port.h>
 #include <xcore/hwtimer.h>
 #include <quadflash.h>
+#include "swlock.h"
 
 #include "sl_wfx.h"
 #include "sl_wfx_host_api.h"
@@ -61,6 +62,11 @@
 static sl_wfx_context_t wfx_ctx;
 static wifi_wf200_ports_t hif;
 static fl_QSPIPorts flash_ports_copy;
+static volatile int flash_ports_set;
+
+/* Held while the flash is connected, by the firmware load or by
+ * wifi_wf200_flash_read() / wifi_wf200_flash_write_sector() in another task. */
+static swlock_t flash_lock = SWLOCK_INITIAL_VALUE;
 static unsigned wup_rst_val;
 static int irq_enabled;
 
@@ -216,6 +222,7 @@ static void flash_close(void)
   if (flash_connected) {
     fl_disconnect();
     flash_connected = 0;
+    swlock_release(&flash_lock);
   }
 }
 
@@ -226,7 +233,9 @@ static int flash_open(void)
   if (flash_connected) {
     return 0;
   }
+  swlock_acquire(&flash_lock);
   if (fl_connect(&flash_ports_copy) != 0) {
+    swlock_release(&flash_lock);
     debug_printf("WF200: cannot connect to the flash\n");
     return -1;
   }
@@ -251,6 +260,105 @@ static int flash_open(void)
     return -1;
   }
   return 0;
+}
+
+/*
+ * Flash access for other tasks on this tile
+ */
+#define FLASH_PAGE_MAX              (256)
+
+static int shared_flash_connect(void)
+{
+  if (!flash_ports_set) {
+    return -1;
+  }
+  swlock_acquire(&flash_lock);
+  if (fl_connect(&flash_ports_copy) != 0) {
+    swlock_release(&flash_lock);
+    return -1;
+  }
+  return 0;
+}
+
+static void shared_flash_disconnect(void)
+{
+  fl_disconnect();
+  swlock_release(&flash_lock);
+}
+
+/* Index of the data partition sector that starts at offset, or -1. */
+static int data_sector_at(unsigned offset, unsigned *sector_size)
+{
+  unsigned start = 0;
+  const unsigned n = fl_getNumDataSectors();
+  for (unsigned i = 0; i < n && start <= offset; i++) {
+    const unsigned size = fl_getDataSectorSize(i);
+    if (start == offset) {
+      *sector_size = size;
+      return (int)i;
+    }
+    start += size;
+  }
+  return -1;
+}
+
+/* Non-zero if [offset, offset + size) overlaps the firmware image, or its
+ * header if there is no valid image. */
+static int overlaps_firmware(unsigned offset, unsigned size)
+{
+  uint8_t header[FW_HEADER_SIZE];
+  unsigned fw_end = WIFI_WF200_FW_OFFSET + FW_HEADER_SIZE;
+  if (fl_readData(WIFI_WF200_FW_OFFSET, FW_HEADER_SIZE, header) == 0) {
+    const uint32_t magic = header[0] | (header[1] << 8) | (header[2] << 16) | ((uint32_t)header[3] << 24);
+    const uint32_t len = header[4] | (header[5] << 8) | (header[6] << 16) | ((uint32_t)header[7] << 24);
+    if (magic == WIFI_WF200_FW_MAGIC) {
+      fw_end += len;
+    }
+  }
+  return offset < fw_end && WIFI_WF200_FW_OFFSET < offset + size;
+}
+
+int wifi_wf200_flash_read(unsigned offset, unsigned size, unsigned char dst[])
+{
+  if (shared_flash_connect() != 0) {
+    return -1;
+  }
+  const unsigned partition_size = fl_getDataPartitionSize();
+  int result = -1;
+  if (offset <= partition_size && size <= partition_size - offset) {
+    result = fl_readData(offset, size, dst);
+  }
+  shared_flash_disconnect();
+  return result == 0 ? 0 : -1;
+}
+
+int wifi_wf200_flash_write_sector(unsigned offset, unsigned size, const unsigned char src[])
+{
+  if (shared_flash_connect() != 0) {
+    return -1;
+  }
+  int result = -1;
+  unsigned sector_size = 0;
+  const unsigned page_size = fl_getPageSize();
+  const int sector = data_sector_at(offset, &sector_size);
+
+  if (sector < 0 || size > sector_size || page_size > FLASH_PAGE_MAX || offset % page_size != 0) {
+    debug_printf("WF200: flash write refused: offset %x is not the start of a sector, or size %d\n",
+                 offset, size);
+  } else if (overlaps_firmware(offset, sector_size)) {
+    debug_printf("WF200: flash write refused: offset %x overlaps the firmware image\n", offset);
+  } else if (fl_eraseDataSector((unsigned)sector) == 0) {
+    uint8_t page[FLASH_PAGE_MAX];
+    result = 0;
+    for (unsigned done = 0; done < size && result == 0; done += page_size) {
+      const unsigned n = size - done < page_size ? size - done : page_size;
+      memcpy(page, &src[done], n);
+      memset(&page[n], 0xFF, page_size - n);
+      result = fl_writeDataPage((offset + done) / page_size, page);
+    }
+  }
+  shared_flash_disconnect();
+  return result == 0 ? 0 : -1;
 }
 
 /*
@@ -414,6 +522,8 @@ int wf200_host_start(wifi_wf200_ports_t *ports, fl_QSPIPorts *flash_ports)
 {
   memcpy(&hif, ports, sizeof(hif));
   memcpy(&flash_ports_copy, flash_ports, sizeof(flash_ports_copy));
+  asm volatile("" ::: "memory");
+  flash_ports_set = 1;
 
   port_enable(hif.p_wup_rst);
   port_enable(hif.p_wirq);
