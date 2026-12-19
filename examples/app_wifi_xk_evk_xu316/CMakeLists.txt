@@ -22,12 +22,21 @@ if(NOT DEFINED WIFI_ANTENNA)
     set(WIFI_ANTENNA 0)
 endif()
 
+# Set WIFI_TRACE=1 to print the messages from the WF200 and driver errors
+if(NOT DEFINED WIFI_TRACE)
+    set(WIFI_TRACE 0)
+endif()
+if(WIFI_TRACE)
+    set(WIFI_TRACE_FLAGS -DWIFI_WF200_TRACE=1 -DSL_WFX_DEBUG_MASK=0x0001)
+endif()
+
 set(APP_COMPILER_FLAGS      -O2
                             -g
                             -Wall
                             -report
                             -lquadflash
                             -DWIFI_ANTENNA=${WIFI_ANTENNA}
+                            ${WIFI_TRACE_FLAGS}
                             -DDEBUG_PRINT_ENABLE_APP=1
                             -DDEBUG_PRINT_ENABLE_LIB_WIFI=1
                             -DXASSERT_ENABLE_ASSERTIONS=1

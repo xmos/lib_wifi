@@ -15,6 +15,8 @@
 
 #define RECONNECT_DELAY_TICKS   (5 * XS1_TIMER_HZ)
 #define STATUS_PERIOD_TICKS     (30 * XS1_TIMER_HZ)
+#define CONNECT_CHECK_TICKS     (5 * XS1_TIMER_HZ)
+#define CONNECT_TIMEOUT_CHECKS  (6)   // Give up a connection attempt after 30 s
 
 static void print_security(uint8_t flags)
 {
@@ -46,7 +48,7 @@ static void print_status(client wifi_ctrl_if i_wifi)
   }
 }
 
-static void connect(client wifi_ctrl_if i_wifi)
+static int connect(client wifi_ctrl_if i_wifi)
 {
   const char ssid[] = WIFI_SSID;
   const char key[] = WIFI_PASSWORD;
@@ -56,6 +58,24 @@ static void connect(client wifi_ctrl_if i_wifi)
                                         WIFI_SECURITY_AUTO);
   if (result != WIFI_SUCCESS) {
     debug_printf("WiFi: connect request failed (%d)\n", result);
+    return 0;
+  }
+  return 1;
+}
+
+// Start a connection attempt. If the request is rejected, try again later.
+static void start_connect(client wifi_ctrl_if i_wifi, int &connecting, unsigned &connect_checks,
+                          timer tmr_connect, unsigned &connect_time,
+                          timer tmr_reconnect, unsigned &reconnect_time, int &reconnect_pending)
+{
+  connect_checks = 0;
+  tmr_connect :> connect_time;
+  connecting = connect(i_wifi);
+  if (!connecting) {
+    debug_printf("WiFi: retrying in 5 s\n");
+    tmr_reconnect :> reconnect_time;
+    reconnect_time += RECONNECT_DELAY_TICKS;
+    reconnect_pending = 1;
   }
 }
 
@@ -63,6 +83,10 @@ void wifi_app(client wifi_ctrl_if i_wifi)
 {
   timer tmr_status;
   timer tmr_reconnect;
+  timer tmr_connect;
+  unsigned connect_time;
+  unsigned connect_checks = 0;
+  int connecting = 0;
   unsigned status_time;
   unsigned reconnect_time;
   int reconnect_pending = 0;
@@ -80,7 +104,8 @@ void wifi_app(client wifi_ctrl_if i_wifi)
             print_status(i_wifi);
             debug_printf("WiFi: scanning\n");
             if (i_wifi.scan() != WIFI_SUCCESS) {
-              connect(i_wifi);
+              start_connect(i_wifi, connecting, connect_checks, tmr_connect, connect_time,
+                            tmr_reconnect, reconnect_time, reconnect_pending);
             }
             break;
 
@@ -101,18 +126,21 @@ void wifi_app(client wifi_ctrl_if i_wifi)
               }
             }
             if (!connected) {
-              connect(i_wifi);
+              start_connect(i_wifi, connecting, connect_checks, tmr_connect, connect_time,
+                            tmr_reconnect, reconnect_time, reconnect_pending);
             }
             break;
 
           case WIFI_EVENT_CONNECTED:
             connected = 1;
+            connecting = 0;
             print_status(i_wifi);
             break;
 
           case WIFI_EVENT_CONNECT_FAILED:
           case WIFI_EVENT_DISCONNECTED:
             connected = 0;
+            connecting = 0;
             debug_printf("WiFi: %s, retrying in 5 s\n",
                          event == WIFI_EVENT_DISCONNECTED ? "disconnected" : "connection failed");
             tmr_reconnect :> reconnect_time;
@@ -122,6 +150,7 @@ void wifi_app(client wifi_ctrl_if i_wifi)
 
           case WIFI_EVENT_ERROR:
             connected = 0;
+            connecting = 0;
             debug_printf("WiFi: the WF200 reported an error and is restarting\n");
             break;
 
@@ -132,7 +161,26 @@ void wifi_app(client wifi_ctrl_if i_wifi)
 
       case reconnect_pending => tmr_reconnect when timerafter(reconnect_time) :> void:
         reconnect_pending = 0;
-        connect(i_wifi);
+        start_connect(i_wifi, connecting, connect_checks, tmr_connect, connect_time,
+                      tmr_reconnect, reconnect_time, reconnect_pending);
+        break;
+
+      // While connecting, report the driver state every 5 s, and give up
+      // after 30 s
+      case connecting => tmr_connect when timerafter(connect_time + CONNECT_CHECK_TICKS) :> connect_time:
+        wifi_status_t status;
+        i_wifi.get_status(status);
+        connect_checks++;
+        debug_printf("WiFi: still connecting after %d s, state %d\n", connect_checks * 5, status.state);
+        if (connect_checks == CONNECT_TIMEOUT_CHECKS) {
+          debug_printf("WiFi: connection timed out, disconnecting and retrying\n");
+          connecting = 0;
+          if (i_wifi.disconnect() != WIFI_SUCCESS) {
+            tmr_reconnect :> reconnect_time;
+            reconnect_time += RECONNECT_DELAY_TICKS;
+            reconnect_pending = 1;
+          }
+        }
         break;
 
       case tmr_status when timerafter(status_time) :> void:

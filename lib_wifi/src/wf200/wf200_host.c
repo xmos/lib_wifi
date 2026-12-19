@@ -38,7 +38,7 @@
 
 /* While waiting for a confirmation, the control register is read at least
  * this often even if the interrupt line is not seen high. */
-#define WF200_POLL_INTERVAL_TICKS   (5 * TICKS_PER_MS)
+#define WF200_POLL_INTERVAL_TICKS   (100 * TICKS_PER_MS)
 
 /* Maximum time to wait for the WF200 to accept a frame for transmission. */
 #define WF200_TX_TIMEOUT_TICKS      (100 * TICKS_PER_MS)
@@ -69,6 +69,7 @@ static uint8_t posted_event_id;
 static int event_posted;
 
 static int need_restart;
+static int need_abort_connect;
 static unsigned rx_error_count;
 
 static wifi_state_t state = WIFI_STATE_STARTING;
@@ -348,6 +349,7 @@ static int start_chip(void)
   state = WIFI_STATE_STARTING;
   irq_enabled = 0;
   need_restart = 0;
+  need_abort_connect = 0;
   rx_error_count = 0;
   scanning = 0;
   waited_event_id = 0;
@@ -433,8 +435,17 @@ int wf200_host_irq_enabled(void)
 
 void wf200_host_poll(void)
 {
-  if (state != WIFI_STATE_STARTING && state != WIFI_STATE_FAILED) {
+  // WIRQ stays high while the WF200 has frames for the host
+  if (state != WIFI_STATE_STARTING && state != WIFI_STATE_FAILED && wirq_high()) {
     (void)receive_frames();
+  }
+  if (need_abort_connect) {
+    need_abort_connect = 0;
+    if (state == WIFI_STATE_CONNECTING && sl_wfx_send_disconnect_command() != SL_STATUS_OK) {
+      // The WF200 did not accept the disconnect: report the failure here
+      state = WIFI_STATE_IDLE;
+      event_push(WIFI_EVENT_CONNECT_FAILED);
+    }
   }
   if (need_restart) {
     restart_chip();
@@ -567,12 +578,12 @@ static sl_wfx_security_mode_t security_mode(const char ssid[], unsigned ssid_len
     const wifi_scan_result_t *r = &scan_results[i];
     if (r->ssid_len == ssid_len && memcmp(r->ssid, ssid, ssid_len) == 0) {
       const uint8_t flags = r->security_flags;
-      if ((flags & WIFI_SECURITY_FLAG_WPA3) && (flags & WIFI_SECURITY_FLAG_WPA2)) {
-        return WFM_SECURITY_MODE_WPA3_SAE_WPA2_PSK;
+      // WPA3 (SAE) needs the host to carry out the SAE exchange, which is
+      // not yet supported, so WPA2 is used wherever the network offers it.
+      if (flags & WIFI_SECURITY_FLAG_WPA2) {
+        return WFM_SECURITY_MODE_WPA2_PSK;
       } else if (flags & WIFI_SECURITY_FLAG_WPA3) {
         return WFM_SECURITY_MODE_WPA3_SAE;
-      } else if (flags & WIFI_SECURITY_FLAG_WPA2) {
-        return WFM_SECURITY_MODE_WPA2_PSK;
       } else if (flags & WIFI_SECURITY_FLAG_WPA) {
         return WFM_SECURITY_MODE_WPA2_WPA1_PSK;
       } else if (flags & WIFI_SECURITY_FLAG_WEP) {
@@ -835,6 +846,13 @@ sl_status_t sl_wfx_host_post_event(sl_wfx_generic_message_t *event_payload)
 {
   const uint8_t id = event_payload->header.id;
 
+#if WIFI_WF200_TRACE
+  if (id != SL_WFX_RECEIVED_IND_ID && id != SL_WFX_SEND_FRAME_CNF_ID) {
+    debug_printf("WF200 trace: message %x, length %d, waiting for %x\n",
+                 id, event_payload->header.length, waited_event_id);
+  }
+#endif
+
   switch (id) {
     case SL_WFX_CONNECT_IND_ID: {
       const sl_wfx_connect_ind_t *ind = (const sl_wfx_connect_ind_t *)event_payload;
@@ -886,6 +904,23 @@ sl_status_t sl_wfx_host_post_event(sl_wfx_generic_message_t *event_payload)
       scan_results_sort();
       event_push(WIFI_EVENT_SCAN_COMPLETE);
       break;
+
+    case SL_WFX_EXT_AUTH_IND_ID: {
+      const sl_wfx_ext_auth_ind_t *ind = (const sl_wfx_ext_auth_ind_t *)event_payload;
+      const unsigned type = ind->body.auth_data_type;
+      if (type == WFM_EXT_AUTH_DATA_TYPE_SAE_START ||
+          type == WFM_EXT_AUTH_DATA_TYPE_SAE_COMMIT ||
+          type == WFM_EXT_AUTH_DATA_TYPE_SAE_CONFIRM) {
+        // The WF200 asks the host to carry out the WPA3 SAE exchange
+        debug_printf("WF200: WPA3 (SAE) authentication is not yet supported. "
+                     "Use WPA2 or WIFI_SECURITY_AUTO.\n");
+        need_abort_connect = 1;
+      } else if (type == WFM_EXT_AUTH_DATA_TYPE_TRANSITION_DISABLE) {
+        // Information only: the access point would prefer WPA3 next time
+        debug_printf("WF200: the access point indicated WPA3 transition disable\n");
+      }
+      break;
+    }
 
     case SL_WFX_EXCEPTION_IND_ID: {
       const sl_wfx_exception_ind_t *ind = (const sl_wfx_exception_ind_t *)event_payload;

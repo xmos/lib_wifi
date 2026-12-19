@@ -131,7 +131,7 @@ Passphrases are never printed.
 Silicon Labs WF200 driver
 ****************************
 
-The WF200 is a full MAC device: it runs the 802.11 protocol, including WPA2 and WPA3, in its own
+The WF200 is a full MAC device: it runs the 802.11 protocol, including WPA2, in its own
 firmware. ``wifi_wf200()`` drives it over SPI using the Silicon Labs WFx full MAC (FMAC) driver,
 a git submodule in ``third_party/wfx-fullMAC-driver``. It uses one logical core; the SPI master
 from ``lib_spi`` is called directly and uses no further core.
@@ -189,7 +189,8 @@ and writes it to the flash together with an application::
 
     python3 tools/wf200_flash_image.py --xe <application>.xe
 
-This runs ``xflash --boot-partition-size 0x100000 --data wf200_firmware.wf200.bin <application>.xe``.
+This runs ``xflash --boot-partition-size 0x100000 <application>.xe --data wf200_firmware.wf200.bin``.
+If more than one xTAG is connected, add ``--adapter-id <id>`` (see ``xrun -l``).
 After this, an application may be run with ``xrun``: the firmware remains in the data partition.
 
 The WF200 firmware is licensed by Silicon Labs under the Silicon Labs Master Software License
@@ -213,10 +214,18 @@ Configuration
    * - ``WIFI_WF200_FW_OFFSET``
      - 0
      - Offset of the firmware image in the flash data partition.
+   * - ``WIFI_WF200_TRACE``
+     - 0
+     - Print each control message from the WF200. The example's ``-DWIFI_TRACE=1`` sets this
+       and the Silicon Labs driver's error logging.
 
 Limitations
 ===========
 
+* WPA3 personal (SAE) is not supported. WF200 firmware 3.17 and later ask the host to carry out
+  the SAE exchange (``SL_WFX_EXT_AUTH_IND``), which the driver does not do. With
+  ``WIFI_SECURITY_AUTO`` the driver uses WPA2 on networks that also offer it (WPA3 transition
+  mode); a connection to a WPA3-only network fails with ``WIFI_EVENT_CONNECT_FAILED``.
 * Power save is not used: the WF200 is kept awake.
 * The Silicon Labs Secure Link (encryption of the SPI bus) is not used.
 * The driver task blocks while the WF200 confirms a request, typically for less than a

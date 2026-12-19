@@ -50,6 +50,8 @@ def main() -> None:
                         help="data partition image to create (default: %(default)s)")
     parser.add_argument("--xe", type=pathlib.Path,
                         help="application to write to flash with the image, using xflash")
+    parser.add_argument("--adapter-id",
+                        help="xTAG adapter ID, if more than one is connected (see xrun -l)")
     parser.add_argument("--boot-partition-size", default=DEFAULT_BOOT_PARTITION_SIZE,
                         help="size of the flash boot partition (default: %(default)s)")
     args = parser.parse_args()
@@ -63,8 +65,12 @@ def main() -> None:
     if args.xe is not None:
         if not args.xe.is_file():
             sys.exit(f"error: {args.xe} not found")
+        # The application comes before --data: --data takes an optional flash
+        # name before the file, so a following argument would be misread.
         cmd = ["xflash", "--boot-partition-size", args.boot_partition_size,
-               "--data", str(args.output), str(args.xe)]
+               str(args.xe), "--data", str(args.output)]
+        if args.adapter_id:
+            cmd[1:1] = ["--adapter-id", args.adapter_id]
         print("Running:", " ".join(cmd))
         subprocess.run(cmd, check=True)
 

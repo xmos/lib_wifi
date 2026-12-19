@@ -11,7 +11,9 @@ lib_wifi change log
   * ADDED: Driver for the Silicon Labs WF200 over SPI (wifi_wf200.h,
     wifi_wf200()), using the Silicon Labs WFx FMAC driver v3.9.0 and WF200
     firmware 3.18.0 (git submodules)
-  * ADDED: Support for the XK-EVK-XU316 (xcore.ai evaluation kit) WFM200SA module
+  * ADDED: Support for the XK-EVK-XU316 (xcore.ai evaluation kit) WFM200SA module,
+    tested with a WPA2 / WPA3 transition mode access point: scan, connect,
+    DHCP, DNS, ping and TCP
   * ADDED: tools/wf200_flash_image.py to write the WF200 firmware to the flash
     data partition
   * ADDED: Example application app_wifi_xk_evk_xu316

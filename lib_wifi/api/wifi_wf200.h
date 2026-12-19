@@ -34,6 +34,12 @@
 #define WIFI_WF200_FW_OFFSET        (0)
 #endif
 
+#ifndef WIFI_WF200_TRACE
+/** Set to 1 to print each control message received from the WF200 (with
+ *  -DDEBUG_PRINT_ENABLE_LIB_WIFI=1). */
+#define WIFI_WF200_TRACE            (0)
+#endif
+
 /** Magic number at the start of the WF200 firmware image in flash: the bytes
  *  'W', 'F', 'X', '0' read as a little-endian word. The magic is followed by
  *  the firmware length as a little-endian word, then the firmware itself. */

@@ -44,7 +44,7 @@ Features
 
 Silicon Labs WF200 driver:
 
-* 2.4 GHz, with open, WEP, WPA, WPA2 and WPA3 personal security
+* 2.4 GHz, with open, WEP, WPA and WPA2 personal security
 * SPI host interface
 * WF200 firmware loaded from the flash data partition, so it does not occupy RAM
 * Example application for the XK-EVK-XU316 with DHCP, DNS and a TCP echo server
@@ -58,6 +58,9 @@ Known issues
 
 Silicon Labs WF200 driver:
 
+* WPA3 personal (SAE) is not supported: with WF200 firmware 3.17 and later the host must carry
+  out the SAE exchange. Automatic security selection uses WPA2 on networks in WPA3 transition
+  mode; WPA3-only networks cannot be joined.
 * Power save is not used: the WF200 is kept awake.
 * The Silicon Labs Secure Link (encryption of the SPI bus) is not used.
 * The driver task blocks while the WF200 confirms a request, typically for less than a millisecond.
